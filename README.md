@@ -3,7 +3,7 @@
 Commercial product website for **AurevoDB** — real-time damage-aware detection
 and graded containment of ransomware attacks on MongoDB, in an isolated lab.
 
-Built for Ashraful Islam Shaon's DIU final-year project
+Built for my own DIU final-year project
 ("Real-Time Damage-Aware Detection and Graded Containment of Ransomware Attacks
 on MongoDB in an Isolated Lab").
 
@@ -21,7 +21,7 @@ on MongoDB in an Isolated Lab").
 
 ## The Live Lab is a simulation, not a live server
 
-It runs the AurevoDB scoring and containment logic in your browser against
+It runs the DamageSheild scoring and containment logic in your browser against
 simulated events, calibrated so its outcomes match the v6 lab evaluation
 (medians: fast drop 71.92%, fast delete 54.08%, slow 68.00%, sustained 60.00%,
 interleaved 32.60%, dropdb 0% by design). The real system is the Python +
