@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AurevoDB — Damage-Aware Ransomware Containment for MongoDB</title>
-<meta name="description" content="AurevoDB scores ransomware damage in real time and contains it in graded steps — watch, throttle, suspend, isolate — then restores. Built and evaluated in an isolated lab on MongoDB Community.">
+<title>DamageShield: Damage-Aware Ransomware Containment for MongoDB</title>
+<meta name="description" content="DamageShield scores ransomware damage in real time and contains it in graded steps: watch, throttle, suspend, isolate, then restore. Evaluated on MongoDB Community 9.0.9 with a pre-registered held-out suite. Failures are stated plainly.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
   <div class="nav-inner">
     <a class="brand" href="#top">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">AurevoDB</span>
+      <span class="brand-name">DamageShield</span>
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="#how">How it works</a>
@@ -26,75 +26,72 @@
 </header>
 
 <main id="top">
-  <!-- ============ HERO ============ -->
   <section class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">MongoDB Community &middot; Isolated lab &middot; v7 evaluation &middot; v8 probe</p>
+      <p class="eyebrow">MongoDB Community 9.0.9 &middot; Isolated replica set &middot; Pre-registered held-out evaluation &middot; oplog tailing</p>
       <h1>Stop ransomware by<br>how much it can hurt,<br>not just that it exists.</h1>
-      <p class="hero-sub">AurevoDB watches MongoDB for destructive commands, scores the damage in real time, and contains the attack in graded steps — throttle, suspend, isolate — then restores what was lost. No binary alarm. A measured response.</p>
+      <p class="hero-sub">DamageShield watches MongoDB for destructive commands, scores the damage in real time, and contains the attack in graded steps: throttle, suspend, isolate, then restore what was lost. No binary alarm. A measured response, with the failures printed next to the wins.</p>
       <div class="hero-ctas">
         <a class="btn btn-primary" href="#lab">Try the Live Lab</a>
         <a class="btn btn-ghost" href="#results">Read the evaluation</a>
       </div>
       <div class="hero-stats">
-        <div class="stat"><span class="stat-num">+48.22</span><span class="stat-label">pooled points saved vs detect-only, v7<br>95% CI [44.33, 51.89], p=0.0001</span></div>
-        <div class="stat"><span class="stat-num">199/199</span><span class="stat-label">tests passing</span></div>
-        <div class="stat"><span class="stat-num">0/198</span><span class="stat-label">negative-save runs</span></div>
-        <div class="stat"><span class="stat-num">9/9 + 9/9</span><span class="stat-label">drop &amp; dropdb restores verified</span></div>
+        <div class="stat"><span class="stat-num">36.00%</span><span class="stat-label">median saved on held-out H4 maintenance-imitation, n=48<br>binary and rate-limit baselines saved 0.00%</span></div>
+        <div class="stat"><span class="stat-num">0/60</span><span class="stat-label">declared benign false positives<br>held-out suite, graded ladder</span></div>
+        <div class="stat"><span class="stat-num">30/30</span><span class="stat-label">narrow watcher kill probe trials interrupted<br>0 legitimate sessions killed</span></div>
+        <div class="stat"><span class="stat-num">+7.82</span><span class="stat-label">pooled held-out points vs binary rule, H1 to H5<br>95% CI [+6.97, +8.70], Holm p=0.0024</span></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ HOW IT WORKS ============ -->
   <section id="how" class="section">
     <div class="wrap">
       <p class="section-eyebrow">How it works</p>
       <h2>One score. Four responses. No guesswork.</h2>
-      <p class="section-lead">Every change-stream event feeds a damage-weighted score. The score — not a single rule — decides what happens next.</p>
+      <p class="section-lead">Every oplog event feeds a damage-weighted score. The score, not a single rule, decides what happens next. The watcher runs under a least-privilege identity with no root access, tails the oplog, and skips unkillable <code>command</code> ops instead of letting a live drop burn the throttle.</p>
 
       <div class="score-formula">
         <div class="formula-row"><span class="formula-weight">0.35</span><span class="formula-name">Destructive-command rate</span><span class="formula-desc">drop, dropDatabase and deleteMany commands per window</span></div>
         <div class="formula-row"><span class="formula-weight">0.25</span><span class="formula-name">Collection churn</span><span class="formula-desc">how many collections are being hit, and how fast</span></div>
-        <div class="formula-row"><span class="formula-weight">0.25</span><span class="formula-name">Data volume at risk</span><span class="formula-desc">value-weighted documents — orders count more than inventory</span></div>
+        <div class="formula-row"><span class="formula-weight">0.25</span><span class="formula-name">Data volume at risk</span><span class="formula-desc">value-weighted documents: orders count more than inventory</span></div>
         <div class="formula-row"><span class="formula-weight">0.15</span><span class="formula-name">Command rarity</span><span class="formula-desc">rare commands (drop, dropDatabase) score higher than routine writes</span></div>
       </div>
 
       <div class="bands">
         <div class="band">
-          <div class="band-score">0 – 30</div>
+          <div class="band-score">0 - 30</div>
           <h3>Watch</h3>
-          <p>Score is tracked. Nothing is blocked. Normal traffic — bulk inserts, index builds, backups — stays under 30.</p>
+          <p>Score is tracked. Nothing is blocked. Declared maintenance stayed clean in the held-out suite: 0/60 false positives.</p>
         </div>
         <div class="band band-30">
-          <div class="band-score">≥ 30</div>
+          <div class="band-score">&ge; 30</div>
           <h3>Throttle + snapshot</h3>
-          <p>Attacker sessions are throttled (killSessions) and a snapshot is taken on suspicion, so there is something to restore from.</p>
+          <p>Attacker sessions are throttled (killSessions) and a snapshot is taken on suspicion, so there is something to restore from. The narrow watcher interrupted 30/30 probe trials with 0 legitimate sessions killed.</p>
         </div>
         <div class="band band-60">
-          <div class="band-score">≥ 60</div>
+          <div class="band-score">&ge; 60</div>
           <h3>Suspend + quarantine</h3>
-          <p>Writes are suspended and the attacker's role is revoked on the authenticated server — later batches fail with code 13.</p>
+          <p>Writes are suspended and the attacker role is revoked on the authenticated server. Later batches fail with code 13.</p>
         </div>
         <div class="band band-85">
-          <div class="band-score">≥ 85</div>
+          <div class="band-score">&ge; 85</div>
           <h3>Isolate + restore</h3>
-          <p>The database is write-locked (fsyncLock) and the snapshot is restored — staging copy first, rename-swap only on success, verified against recorded counts.</p>
+          <p>The database is write-locked (fsyncLock) and the snapshot is restored. Honest note: this rung never fired in the downtime trials. Peak score reached 81.56 median, below the 85 threshold, so action stopped at the write-lock band.</p>
         </div>
       </div>
 
       <div class="note">
-        <strong>What the lab proved about killing attacks:</strong> a <code>drop()</code> is not killable — killOp acknowledged, the drop still completed. killSessions interrupts one operation, not the session. So AurevoDB does not promise to kill a drop. It promises to detect it fast, limit what follows, and restore what was lost. That is the whole design.
+        <strong>What the lab proved about killing attacks:</strong> a <code>drop()</code> is not killable. killSessions interrupts one operation, not the session, and the lsid-only form interrupted 0/30 probe trials in every identity. The uid form under the narrow watcher with killAnySession interrupted 30/30. So DamageShield does not promise to kill a drop. It promises to detect it fast, limit what follows, and restore what was lost.
       </div>
     </div>
   </section>
 
-  <!-- ============ LIVE LAB ============ -->
   <section id="lab" class="section section-lab">
     <div class="wrap">
       <p class="section-eyebrow">Live Lab</p>
       <h2>Run the attack yourself.</h2>
-      <p class="section-lead">Pick an attack shape and a mode. The lab simulates the seeded database the v7 evaluation used — shop 10,000 docs with payments topped up to 20,000 (26,500 total) — scores every event with the real formula, and fires the real graded actions at 30 / 60 / 85. The write-lock is held 3.0&nbsp;s, as frozen in v7.</p>
-      <p class="honest-label">Interactive simulation of the AurevoDB algorithm in your browser. Outcomes are calibrated to the v7 lab evaluation medians — this is not a live MongoDB server, and it is not the Python engine.</p>
+      <p class="section-lead">Pick a development attack shape and a mode. The lab simulates the seeded database (26,500 documents total), scores every event with the real formula, and fires the real graded actions at 30 / 60 / 85.</p>
+      <p class="honest-label">Interactive simulation of the DamageShield algorithm in your browser, calibrated to the development-shape medians. This is not a live MongoDB server and it is not the Python engine. The pre-registered held-out shapes H1 to H6 are reported in the Results section below. They are not simulated here, and two of them beat the defence completely.</p>
 
       <div class="lab">
         <div class="lab-controls">
@@ -135,7 +132,7 @@
           </div>
 
           <div class="collections-panel">
-            <span class="panel-label">Shop database — 26,500 documents (seeded like v7)</span>
+            <span class="panel-label">Shop database: 26,500 documents (seeded)</span>
             <div id="collections"></div>
           </div>
 
@@ -148,10 +145,10 @@
         <div class="lab-result" id="labResult" hidden>
           <h3>Run result</h3>
           <div class="result-grid">
-            <div class="result-cell"><span class="result-num" id="resSaved">—</span><span class="result-label">saved by prevention</span></div>
-            <div class="result-cell"><span class="result-num" id="resRecovered">—</span><span class="result-label">recovered via restore</span></div>
-            <div class="result-cell"><span class="result-num" id="resLost">—</span><span class="result-label">value-weighted loss</span></div>
-            <div class="result-cell"><span class="result-num" id="resCtd">—</span><span class="result-label">commands to detect</span></div>
+            <div class="result-cell"><span class="result-num" id="resSaved">-</span><span class="result-label">saved by prevention</span></div>
+            <div class="result-cell"><span class="result-num" id="resRecovered">-</span><span class="result-label">recovered via restore</span></div>
+            <div class="result-cell"><span class="result-num" id="resLost">-</span><span class="result-label">value-weighted loss</span></div>
+            <div class="result-cell"><span class="result-num" id="resCtd">-</span><span class="result-label">commands to detect</span></div>
           </div>
           <p class="result-compare" id="resCompare"></p>
         </div>
@@ -159,85 +156,85 @@
     </div>
   </section>
 
-  <!-- ============ RESULTS ============ -->
   <section id="results" class="section">
     <div class="wrap">
-      <p class="section-eyebrow">Results — v7 evaluation + v8 probe</p>
+      <p class="section-eyebrow">Results: pre-registered held-out suite</p>
       <h2>The numbers, all of them.</h2>
-      <p class="section-lead">426 attack runs + 48 benign runs + 18 restore runs, fresh seeds 11 / 42 / 777, on the authenticated mongod by default. Medians per shape, graded containment vs detect-only (which saved 0% everywhere). v7 changed two things: the write-lock hold 1.0&nbsp;s → 3.0&nbsp;s, and the (b2) false-positive gate. The v8 probe (369 graded runs, holds 1.0 / 2.0 / 3.0, matched seeds) then tested whether the hold explains the fast-delete move.</p>
+      <p class="section-lead">1,936 held-out runs on MongoDB Community 9.0.9, disjoint seeds, baselines frozen on development seeds before the held-out run. Graded ladder medians per shape, n=48 seeds per cell. Detect-only and no-defence saved 0% on every shape.</p>
 
       <div class="results-table-wrap">
         <table class="results-table">
-          <thead><tr><th>Attack shape</th><th>Saved by prevention — median</th><th>Mean</th><th>Zero-save runs</th></tr></thead>
+          <thead><tr><th>Held-out shape</th><th>Graded ladder median saved</th><th>Mean</th><th>Binary rule median</th><th>Zero-save runs</th></tr></thead>
           <tbody>
-            <tr><td>Fast drop</td><td><strong>73.62%</strong></td><td>72.32%</td><td>0 / 45</td></tr>
-            <tr><td>Fast delete</td><td><strong>29.54%</strong></td><td>32.94%</td><td>6 / 45</td></tr>
-            <tr><td>Slow delete</td><td><strong>68.00%</strong></td><td>68.00%</td><td>0 / 27</td></tr>
-            <tr><td>Sustained</td><td><strong>60.00%</strong></td><td>59.26%</td><td>0 / 27</td></tr>
-            <tr><td>Interleaved</td><td><strong>57.64%</strong></td><td>50.91%</td><td>1 / 27</td></tr>
-            <tr><td>dropdb</td><td><strong>0.00%</strong></td><td>0.00%</td><td>27 / 27 — by design</td></tr>
+            <tr><td>H1 retrying attacker</td><td><strong>10.31%</strong></td><td>10.39%</td><td>9.63%</td><td>0 / 48</td></tr>
+            <tr><td>H2 note-first drops</td><td><strong>0.00%</strong></td><td>0.00%</td><td>0.00%</td><td>48 / 48</td></tr>
+            <tr><td>H3 four-parallel delete</td><td><strong>0.00%</strong></td><td>3.06%</td><td>0.00%</td><td>36 / 48</td></tr>
+            <tr><td>H4 maintenance-imitation</td><td><strong>36.00%</strong></td><td>38.33%</td><td>0.00%</td><td>0 / 48</td></tr>
+            <tr><td>H5 rename-then-drop</td><td><strong>0.00%</strong></td><td>0.00%</td><td>0.00%</td><td>48 / 48</td></tr>
+            <tr><td>H6 dropdb (recovery)</td><td><strong>0.00% prevented</strong></td><td>26,500 recovered, 48/48</td><td>0.00%</td><td>recovery in 491.8 ms median</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="fineprint">Fast delete is the least stable number on this page: v7 reads 29.54%, but the v8 probe measured 39.21% at the same hold 3.0 and 47.50% at hold 1.0 on matched seeds — paired difference −4.83, p=0.766, i.e. noise. The shape spans 0–83% run to run. Do not quote 29.54% as a stable median; the probe is the better guide, and it says the hold is not the cause.</p>
+      <p class="fineprint">Read the zeros first. H2 note-first drops and H5 rename-then-drop saved 0.00% in every one of 48 runs each. H3 parallel delete has a 0.00% median with a 3.06% mean: it saved something in 12 of 48 runs and nothing in the rest. The clear win is H4 maintenance-imitation at 36.00% median, where both frozen baselines saved 0.00%. Removing the accumulator drops H4 to 0.0% in all 48 runs, so the accumulator is the mechanism, not a decoration.</p>
 
       <div class="pooled">
-        <div class="pooled-cell"><span class="pooled-num">+48.22</span><span class="pooled-label">pooled graded vs detect-only<br>95% CI [44.33, 51.89], p=0.0001, n=198</span></div>
-        <div class="pooled-cell"><span class="pooled-num">+33.47</span><span class="pooled-label">pooled graded vs single-rule baseline<br>95% CI [20.09, 46.68], p=0.0004, n=18</span></div>
-        <div class="pooled-cell"><span class="pooled-num">0/198</span><span class="pooled-label">negative-save runs — the defence never made anything worse</span></div>
+        <div class="pooled-cell"><span class="pooled-num">+7.82</span><span class="pooled-label">pooled graded vs binary rule, H1 to H5, 240 pairs<br>95% CI [+6.97, +8.70], Holm p=0.0024</span></div>
+        <div class="pooled-cell"><span class="pooled-num">+10.36</span><span class="pooled-label">pooled graded vs detect-only, H1 to H5, 240 pairs<br>95% CI [+9.54, +11.20], Holm p=0.0024</span></div>
+        <div class="pooled-cell"><span class="pooled-num">0/60</span><span class="pooled-label">declared benign false positives, graded ladder<br>undeclared throttle false positives: 20/60, escalation 0/60</span></div>
       </div>
 
-      <h3 class="subhead">Progression across versions</h3>
-      <div class="progression" id="progression"></div>
-      <p class="fineprint">Pooled graded-vs-detect-only points per version. v5 pooled only the two fast shapes (+42.74) — it is not comparable to the all-six-shape numbers. v7 pools all six shapes again; the v8 probe ran no full evaluation, so there is no v8 pooled number.</p>
-
-      <h3 class="subhead">Restore, verified end to end</h3>
+      <h3 class="subhead">Cost and downtime, measured</h3>
       <div class="restore-grid">
-        <div class="restore-cell"><span class="restore-num">9/9</span><span class="restore-label">drop restores verified — 26,500 records each<br>median restore 2,502.5 ms</span></div>
-        <div class="restore-cell"><span class="restore-num">9/9</span><span class="restore-label">dropdb restores verified — 26,500 records each<br>median restore 1,766.0 ms</span></div>
-        <div class="restore-cell"><span class="restore-num">2/2</span><span class="restore-label">live isolate restores in v7 — 0 collections lost, 0 documents lost, 40,230 records recovered (Finding 11 fix re-confirmed)</span></div>
-        <div class="restore-cell"><span class="restore-num">61</span><span class="restore-label">verified role revokes on the main graded path — 621 attacker batches failed with code 13</span></div>
+        <div class="restore-cell"><span class="restore-num">+26.72%</span><span class="restore-label">steady-state mongod CPU overhead, median, watcher on vs off at about 1,000 ops/s. Throughput stayed at 999.99 ops/s both ways. The cost is real even when throughput holds.</span></div>
+        <div class="restore-cell"><span class="restore-num">9.623 s</span><span class="restore-label">median legitimate-write blocked wall time at the write-lock rung, 4 concurrent writers. Watch, throttle and role revoke imposed 0.000 s downtime and 0 rejected writes.</span></div>
+        <div class="restore-cell"><span class="restore-num">81.56</span><span class="restore-label">peak median score in the isolate trial, below the 85 isolate threshold. The isolate rung never fired. Action stopped at the write-lock band.</span></div>
+        <div class="restore-cell"><span class="restore-num">30/30</span><span class="restore-label">kill probe: narrow watcher with killAnySession interrupted 30/30 trials, 0 legitimate sessions killed. Without killAnySession the same watcher interrupted 0/30.</span></div>
       </div>
+      <p class="fineprint">Zero negative saves across all 1,440 held-out attack runs: the defence never made an attack worse. That does not cancel the zeros above. On H2 and H5 it simply did nothing in time.</p>
+
+      <h3 class="subhead">Development progression, then held-out reality</h3>
+      <div class="progression" id="progression"></div>
+      <p class="fineprint">Pooled graded vs detect-only points. Development versions v1 to v11 were tuned on development shapes, so their pooled numbers are not comparable to the held-out bar. The held-out pooled result is +10.36 vs detect-only and +7.82 vs the frozen binary rule. The drop from +52.38 on development shapes to +10.36 held out is the honest cost of unseen attack shapes.</p>
     </div>
   </section>
 
-  <!-- ============ LIMITS ============ -->
   <section id="limits" class="section">
     <div class="wrap">
       <p class="section-eyebrow">Honest limits</p>
       <h2>What it does not do.</h2>
       <p class="section-lead">A product page that hides its limits is a brochure. These are measured, and they stay in the report.</p>
       <ul class="limits-list">
-        <li><strong>dropdb prevention is 0% by design.</strong> A <code>dropDatabase</code> cannot be killed. The answer is verified fast restore (median 1,766.0 ms) plus least-privilege roles, not prevention.</li>
-        <li><strong>Steady overhead is +242.8% mongod CPU.</strong> The ≤+43% target was proven unreachable: priming off still costs +49.1%, and only the 0.02&nbsp;s priming rate keeps fast-delete alive. Not re-measured in v7; the v4 numbers stand.</li>
-        <li><strong>Undeclared maintenance still looks like an attack — the v7 gate only halves it.</strong> The (b2) false-positive gate blocks escalations until ≥2 destructive bursts or one burst ≥1,000 value-weighted docs, and it halves FP escalations 6/18 → 3/18: a bulk-delete purge now escalates 0/3 times (the gate blocks it), but an orders drop-and-recreate still escalates 3/3 — one drop of 4,000 documents is a single burst of 4,000 value-weighted docs, above the threshold. The score itself still trips 3/3 on both workloads; the gate blocks actions, not the alarm. Declared maintenance is exempt and scores 0/18 false positives — undeclared work is not.</li>
-        <li><strong>Fast delete is the least stable number: v7 median 29.54%, v6 was 54.08% — and the v8 probe says the hold is not the cause.</strong> At matched seeds, hold 3.0 vs 1.0 moves fast delete by −4.83 median points (paired, p=0.766) — noise. The lock never touches this attack at all: 0/135 batches start while locked, because the two deleteManys finish in ~0.5&nbsp;s while the first lock verifies ~1.8–2.0&nbsp;s after attack start. Saved % is set entirely by the first throttle kill interrupting the payments deleteMany. Any fix must move the first kill, not the lock — and no config change shipped (hold stays 3.0; reverting would cost interleaved ~22 points for a gain that is not established).</li>
-        <li><strong>Finding 14 — the FP gate can block a real attack (small).</strong> In the v8 probe, slow at hold 3.0 had its N-escalation write-lock blocked by the gate in 2/27 runs (0/27 at hold 1.0). Saved % was unaffected — 68.00% either way, because the revoke, not the lock, saves slow.</li>
-        <li><strong>Damage-prevented % is an upper bound.</strong> The emulator is not validated against real ransomware traces, and the lab baselines flatter the system. The report states this in full.</li>
-        <li><strong>Interleaved is no longer the weakest shape.</strong> 57.64% median in v7 (v6: 32.60%) — the 3.0&nbsp;s write-lock hold is the mechanism, dose-dependent: batches started while locked rise 45 → 66 → 89 across holds 1.0 / 2.0 / 3.0 in the v8 probe.</li>
-        <li><strong>Late write-locks delayed two post-run probe writes in v7 (2/426 runs).</strong> A lock decision made just before watch-stop executed 1.6&nbsp;s and 3.4&nbsp;s late. The server was never left locked — every lock has a matching verified unlock. A measurement race, not a defence failure.</li>
+        <li><strong>H2 note-first drops: 0% saved.</strong> When the ransom note lands first and drops follow, prevention saved 0.00% median and mean across 48 held-out runs. Every run was a zero-save run.</li>
+        <li><strong>H5 rename-then-drop: 0% saved.</strong> Renaming collections before dropping them defeated prevention completely: 0.00% in all 48 held-out runs.</li>
+        <li><strong>H3 parallel delete: 0% median.</strong> Four parallel delete streams saved a 0.00% median (3.06% mean). 36 of 48 runs saved nothing. Parallelism outruns the throttle.</li>
+        <li><strong>The isolate rung never fired.</strong> In the downtime trials the peak median score was 81.56, below the 85 threshold, even with a ransom note, a drop and a deleteMany combined. The top rung exists in design and did not trigger under test.</li>
+        <li><strong>Overhead is +26.72% median mongod CPU at steady load.</strong> Throughput held at 999.99 ops/s with the watcher on and off, and the watcher itself used about 5.8% of one core. CPU cost is not free just because throughput survived.</li>
+        <li><strong>Write-lock downtime is 9.623 s median for legitimate writers.</strong> Only fsyncLock pauses legitimate writes. Watch, throttle and attacker role revocation measured 0.000 s downtime. If the write-lock rung fires in production, legitimate writes wait about ten seconds.</li>
+        <li><strong>Undeclared maintenance still trips the throttle.</strong> Declared benign work scored 0/60 false positives. Undeclared work scored 20/60 throttle false positives (purge 10/10, orders 10/10), with 0/60 escalations. Declare maintenance or expect throttling.</li>
+        <li><strong>A killed watcher can orphan the write-lock.</strong> With the watcher killed while holding fsyncLock, the server stayed write-locked 5/5 times and a fresh watcher auto-unlocked 0/5. Manual fsyncUnlock restored writes 5/5. This needs an operator runbook, not hope.</li>
+        <li><strong>dropdb prevention is 0% by design.</strong> A dropDatabase cannot be killed. The measured answer is recovery: 26,500 documents restored in 48/48 held-out runs, 491.8 ms median, plus least-privilege roles.</li>
+        <li><strong>Saved percentages are lab numbers.</strong> The attack emulator is not validated against real ransomware traces, the host was one Windows machine with MongoDB 9.0.9, and development-shape results do not transfer to unseen shapes, as H2 and H5 prove.</li>
       </ul>
     </div>
   </section>
 
-  <!-- ============ DOCS ============ -->
   <section id="docs" class="section">
     <div class="wrap">
-      <p class="section-eyebrow">Docs &amp; report</p>
+      <p class="section-eyebrow">Docs and report</p>
       <h2>Everything is open to check.</h2>
-      <p class="section-lead">The full evaluation report is 38,225 words with a 473-word abstract — every headline number in it traces back to a results file. The lab code, evaluation scripts and this website are public.</p>
+      <p class="section-lead">Every headline number on this page comes from the empirical results summary of the 26 December 2026 evaluation package: kill probe, cost and downtime rounds, and the pre-registered held-out suite with raw CSV and JSON behind it.</p>
       <div class="docs-grid">
-        <a class="doc-card" href="https://github.com/AshraShaon/aurevodb-web" target="_blank" rel="noopener">
-          <span class="doc-title">aurevodb-web on GitHub</span>
-          <span class="doc-desc">This website and the Live Lab source. Static HTML, CSS and vanilla JavaScript — no build step, no framework.</span>
+        <a class="doc-card" href="https://github.com/AshraShaon/DamageShield-Web" target="_blank" rel="noopener">
+          <span class="doc-title">DamageShield-Web on GitHub</span>
+          <span class="doc-desc">This website and the Live Lab source. Static HTML, CSS and vanilla JavaScript. No build step, no framework.</span>
         </a>
         <div class="doc-card">
-          <span class="doc-title">Evaluation report — v7 + v8 probe</span>
-          <span class="doc-desc">38,225 words. Seven rounds of evaluation (v1–v7) plus the v8 hold probe, fourteen findings with statuses, full statistics and appendices. Available with the project.</span>
+          <span class="doc-title">Empirical evaluation package</span>
+          <span class="doc-desc">480 kill-probe trials, cost and downtime rounds, 198 development pairs and 1,936 held-out runs on MongoDB 9.0.9, with frozen baselines and logged deviations.</span>
         </div>
         <div class="doc-card">
           <span class="doc-title">DIU final-year project</span>
-          <span class="doc-desc">Real-Time Damage-Aware Detection and Graded Containment of Ransomware Attacks on MongoDB in an Isolated Lab. Ashraful Islam Shaon, Daffodil International University.</span>
+          <span class="doc-desc">Damage-aware detection and graded containment of ransomware attacks on MongoDB. Ashraful Islam Shaon, Daffodil International University.</span>
         </div>
       </div>
     </div>
@@ -247,13 +244,13 @@
 <footer class="footer">
   <div class="wrap footer-inner">
     <div>
-      <span class="brand-name">AurevoDB</span>
-      <p class="footer-note">Damage-aware detection and graded containment for MongoDB ransomware — built and evaluated in an isolated lab.</p>
+      <span class="brand-name">DamageShield</span>
+      <p class="footer-note">Damage-aware detection and graded containment for MongoDB ransomware, built and evaluated in an isolated lab. Failures included.</p>
     </div>
     <div class="footer-meta">
       <span>DIU final-year project</span>
       <span>Ashraful Islam Shaon</span>
-      <span>MongoDB Community 8.0.12 &middot; Python &middot; No real ransomware was used</span>
+      <span>MongoDB Community 9.0.9 &middot; Python &middot; No real ransomware was used</span>
     </div>
   </div>
 </footer>

@@ -1,31 +1,50 @@
-# Damage Sheild — website
+# DamageShield website
 
-Commercial product website for **DamageSheild** — real-time damage-aware detection
-and graded containment of ransomware attacks on MongoDB, in an isolated lab.
+Product website for **DamageShield**: real-time damage-aware detection
+and graded containment of ransomware attacks on MongoDB, evaluated in
+an isolated lab.
 
-Built for my own DIU final-year project
-("Real-Time Damage-Aware Detection and Graded Containment of Ransomware Attacks
-on MongoDB in an Isolated Lab").
+Built for Ashraful Islam Shaon's DIU final-year project.
 
 ## What is here
 
-- `index.html` — single-page site: hero, how it works, Live Lab, v6 results,
-  honest limits, docs, footer.
-- `styles.css` — Vercel-style black/white design, True Blue `#2C92E5` and
-  Magenta Pink `#ED1F9E` accents on Galactic Blue `#04183B`.
-- `lab.js` — the Live Lab. A working in-browser simulation of the AurevoDB
-  algorithm: pick an attack shape, run it against the simulated seeded shop
-  database (26,500 docs), watch the damage score build with the real formula
-  (0.35 destructive-command rate + 0.25 collection churn + 0.25 data volume
-  at risk + 0.15 command rarity), and see graded actions fire at 30 / 60 / 85.
+- `index.html`: single-page site with hero, how it works, Live Lab,
+  held-out results, honest limits, docs and footer.
+- `styles.css`: black and white design, True Blue `#2C92E5` and
+  Magenta Pink `#ED1F9E` accents.
+- `lab.js`: the Live Lab, an in-browser simulation of the scoring and
+  containment logic against a simulated seeded shop database
+  (26,500 docs), calibrated to the development-shape medians. It is
+  not a live MongoDB server and not the Python engine. The page says
+  so, and the held-out shapes are reported on the page, not simulated.
 
-## The Live Lab is a simulation, not a live server
+## Verified numbers on the page
 
-It runs the DamageSheild scoring and containment logic in your browser against
-simulated events, calibrated so its outcomes match the v6 lab evaluation
-(medians: fast drop 71.92%, fast delete 54.08%, slow 68.00%, sustained 60.00%,
-interleaved 32.60%, dropdb 0% by design). The real system is the Python +
-MongoDB lab in the `aurevodb` project (not included here). The page says so.
+Source: empirical results summary, 26 December 2026 evaluation package,
+MongoDB Community 9.0.9, isolated single-node replica set.
+
+- H4 maintenance-imitation: 36.00% median saved, n=48. Frozen binary
+  and rate-limit baselines saved 0.00%.
+- Declared benign false positives: 0/60. Undeclared throttle false
+  positives 20/60, escalation 0/60.
+- Kill probe: narrow watcher with killAnySession interrupted 30/30,
+  0 legitimate sessions killed. Without killAnySession: 0/30.
+- Pooled held-out H1 to H5 vs binary rule: +7.82 points, 95% CI
+  [+6.97, +8.70], Holm p=0.0024, 240 pairs. Vs detect-only: +10.36.
+
+Failures, stated plainly:
+
+- H2 note-first drops: 0.00% saved, 48/48 zero-save runs.
+- H5 rename-then-drop: 0.00% saved, 48/48 zero-save runs.
+- H3 four-parallel delete: 0.00% median saved, 3.06% mean.
+- Isolate rung never fired in downtime trials: peak median score
+  81.56, below the 85 threshold.
+- Steady overhead: +26.72% median mongod CPU, watcher on vs off.
+  Throughput held at 999.99 ops/s both ways.
+- Write-lock legitimate-write downtime: 9.623 s median blocked wall
+  time. Watch, throttle and revoke measured 0.000 s.
+
+No invented prices or tiers. This is a research product, not a store.
 
 ## Run locally
 
@@ -42,19 +61,16 @@ No build step, no framework, no dependencies.
 node -e "const {simulate}=require('./lab.js'); for (const s of ['fast_drop','fast_delete','slow_delete','sustained','interleaved','dropdb']) console.log(s, simulate(s,'graded',1001).result.savedPct);"
 ```
 
-Or open `index.html?autotest=1` — it runs all six shapes in both modes and
-writes the results into `document.title` and a `#autotest` block.
+Or open `index.html?autotest=1`.
 
 ## Deploy
 
-Cloudflare Pages, project `aurevodb` (static, no build):
+Cloudflare Pages, project `damageshield`, static files only
+(`index.html`, `lab.js`, `styles.css`):
 
 ```sh
-wrangler pages deploy . --project-name aurevodb
+export PATH=$HOME/workspace/.npm-global/bin:$PATH
+wrangler pages deploy <dir> --project-name damageshield --branch main
 ```
 
-## Numbers on the page
-
-All results are the real v6 evaluation numbers (see `evaluation/analysis_v6.json`
-in the lab project). No invented prices, no pricing tiers — this is a research
-product, not a store.
+Live: https://damageshield.pages.dev

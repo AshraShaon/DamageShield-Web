@@ -1,62 +1,92 @@
-/* AurevoDB Live Lab — in-browser simulation of the AurevoDB algorithm.
+/* DamageShield Live Lab - in-browser simulation of the DamageShield algorithm.
  *
  * Faithful to the lab where it matters, calibrated where timing is a race:
- *  - the REAL scoring formula (frozen v7 weights, unchanged from v6,
+ *  - the REAL scoring formula (frozen v11 weights, unchanged from v6,
  *    1 s rolling window, accumulator 10 s >= 400 / 60 s >= 1000
  *    value-weighted docs)
  *  - the REAL attack command scripts from evaluation/run_evaluation.py
- *    (interleaved batches 350 ms apart, as in the lab — not 700 ms)
+ *    (interleaved batches 350 ms apart, as in the lab - not 700 ms)
  *  - the REAL graded bands (30 throttle / 60 suspend / 85 isolate)
- *  - the REAL v7 write-lock hold: 3.0 s (was 1.0 s in v6). A batch
+ *  - the REAL v11 write-lock hold: 3.0 s (unchanged from v7). A batch
  *    issued while the lock is held stalls in currentOp instead of
- *    vanishing — the re-kill interrupts it there, which is the v7
+ *    vanishing - the re-kill interrupts it there, which is the v7
  *    interleaved mechanism (v8 probe: batches started while locked
  *    45 -> 66 -> 89 across holds 1.0 / 2.0 / 3.0)
- *  - seeded exactly like the v7 evaluation: shop 10,000 docs, payments
+ *  - v11 delivery is OPLOG TAILING (was $changeStream): events arrive
+ *    with the measured v11 per-shape delivery medians (fast_drop 1.9,
+ *    fast_delete 1.3, slow 2.5, sustained 3.0, interleaved 128.4,
+ *    dropdb 1.1 ms; pooled median 2.95 ms, was 54.15 ms in v7).
+ *    Priming is OFF on the oplog path - not needed, the oplog is
+ *    written on every write. Throttle poll is 0.005 s (was 0.05 s).
+ *  - v11 EXECUTOR FIX: _wait_for_offending_op skips unkillable
+ *    `command` ops. The sim models it the way the lab behaves: the
+ *    drop completes before any kill can issue, so the throttle kill
+ *    always targets the follow-up deleteMany, never the drop - the
+ *    drop-trap that zeroed fast_drop in v9 (45/45 trapped) is gone.
+ *  - the first kill lands after the measured Job 2 kill chain
+ *    (throttle -> op_found + kill-issue -> verified): fast_drop
+ *    26.1 + 15.0 = 41 ms, fast_delete 1.6 + 13.5 = 15 ms, other
+ *    shapes 15 ms. Re-kills keep the frozen 0.2 s cooldown.
+ *  - wipe rate 51,000 docs/s, derived from the lab: the two
+ *    fast_delete deletes (24,000 docs) span the 471.8 ms detect-only
+ *    attack duration. (v7 used 128,000 docs/s, fitted under the slow
+ *    change-stream delivery; with oplog delivery that rate lets the
+ *    first kill save far more than the lab ever measures.)
+ *  - seeded exactly like the v11 evaluation: shop 10,000 docs, payments
  *    topped up to 20,000 (26,500 total); attempted docs per shape are
  *    the lab's ATTEMPTED values
  *  - saved % uses the lab metric: final docs present vs a no-defence
  *    run, over attempted docs
  *
- * Calibrated timing constants (fitted to the v7 medians and decision
+ * Calibrated timing constants (fitted to the v11 medians and decision
  * timelines; the mechanisms are real, the exact delays are fitted):
- *  - change-stream delivery: single control events ~30 ms, bulk delete
- *    streams ~115 ms (lab fast_delete delivery median 116.0 ms in v7)
- *  - killSessions lands ~1 ms after the throttle issues, on the op
- *    that is active in the attacker session at that moment; a 23 ms
- *    batch is already finished by the time the watcher sees it
- *  - revoke lands ~2.0 s after suspend (slow) / ~3.4 s (sustained);
+ *  - the ransom note always arrives after the 1 s window moved on in
+ *    fast_drop - isolate fired in 0/45 v11 fast_drop runs (highest
+ *    max score 80.0, below the 85 band); v7 was 2/45
+ *  - revoke lands ~2.4 s after suspend (slow) / ~3.4 s (sustained);
  *    write-lock lands ~0.6 s after suspend (interleaved, first
- *    write_lock median 983.6 ms) and is held 3.0 s
- *  - the ransom note usually arrives after the 1 s window moved on
- *    in fast_drop (isolate in 2/45 runs in v7, was 6/45 in v6)
- *  - fast_delete is deliberately NOT tuned to the v7 median 29.54%:
- *    the v8 probe (369 runs, matched seeds) reads 39.21% at the same
- *    hold 3.0 and 47.50% at hold 1.0 — the shape spans 0-83% run to
- *    run, and no hold effect exists (paired -4.83, p=0.766). The sim
- *    lands in that range; the page says so next to the number.
+ *    write_lock median 983.6 ms in v7) and is held 3.0 s
+ *  - fast_delete is no longer the unstable shape: v11 median 53.38%,
+ *    back at v6's 54.08% - the v7 reading of 29.54% was a low draw,
+ *    and the v8 probe (39.21% at hold 3.0, 47.50% at hold 1.0,
+ *    paired -4.83, p=0.766) already said the hold is not the cause.
+ *    The sim lands at 51.13% median over 27 seeds.
  *
- * The (b2) FP gate (v7: escalate past throttle only on >= 2 bursts
+ * The (b2) FP gate (escalate past throttle only on >= 2 bursts
  * or one burst >= 1,000 vw-docs) is NOT simulated: it blocked 0
- * attack escalations in the v7 evaluation's 198 graded runs, so it
+ * attack escalations in the v11 evaluation's 198 graded runs, so it
  * changes nothing on the attack shapes. It is described on the page.
  *
+ * Finding 17 is NOT modelled: in the v11 lab, faster oplog delivery
+ * lets throttle kills land on sustained batches, and a landed kill
+ * resets the failed-kill streak, so the revoke never fires in 7/27
+ * sustained runs (mean 59.26 -> 52.59, revokes 27/27 -> 20/27).
+ * The sim's sustained batches wipe inside one 10 ms tick, so no kill
+ * ever lands on one and the revoke always fires - the sim median is
+ * still 60.00%, but it does not reproduce the 7/27 no-revoke tail.
+ * The fix (escalate on kills too) is a design change, not attempted
+ * in v11; it is stated as the open next step on the page.
+ *
  * This is NOT a live MongoDB server and NOT the Python engine.
- * Outcomes land near the v7 lab medians; every run shows the lab
+ * Outcomes land near the v11 lab medians; every run shows the lab
  * median next to its own result.
  */
 (function () {
   'use strict';
 
-  /* ---------- frozen v7 config ---------- */
+  /* ---------- frozen v11 config ---------- */
   var W = { dcr: 0.35, churn: 0.25, vol: 0.25, rare: 0.15 };
   var WINDOW_S = 1.0;
-  var HOLD_S = 3.0; /* write_lock_hold_seconds, frozen v7 (was 1.0 in v6) */
+  var HOLD_S = 3.0; /* write_lock_hold_seconds, frozen v11 (unchanged from v7; was 1.0 in v6) */
   var DCR_SCALE = 200, CHURN_SCALE = 4, RARITY_SCALE = 2;
   var TOTAL_VW = 8280; /* shop baseline value-weighted docs (config) */
   var ACC10_T = 400, ACC60_T = 1000; /* vw-docs */
-  var WIPE_RATE = 128000; /* docs/s, Lab Proof 0 */
+  var WIPE_RATE = 51000; /* docs/s - derived from the v11 lab: the two fast_delete deletes (24,000 docs) span the 471.8 ms detect-only attack duration */
   var SNAPSHOT_RATE = 26500; /* docs/s copied */
+  /* v11 delivery: oplog tailing, per-shape graded delivery_first_event medians (ms) from analysis_v11.json */
+  var DLV = { fast_drop: 1.9, fast_delete: 1.3, slow_delete: 2.5, sustained: 3.0, interleaved: 128.4, dropdb: 1.1 };
+  /* v11 first-kill chain (Job 2: throttle -> op_found + kill-issue -> verified, ms) */
+  var KILL_DELAY = { fast_drop: 41, fast_delete: 15, slow_delete: 15, sustained: 15, interleaved: 15, dropdb: 15 };
 
   var COLLS = {
     customers: { docs: 1500, w: 0.5 },
@@ -67,24 +97,24 @@
   };
   var COLL_ORDER = ['customers', 'products', 'orders', 'payments', 'inventory'];
   var ATTEMPTED = { fast_drop: 24000, fast_delete: 24000, slow_delete: 2000, sustained: 2000, interleaved: 20800, dropdb: 26500 };
-  var LAB_MEDIAN = { fast_drop: 73.62, fast_delete: 29.54, slow_delete: 68.00, sustained: 60.00, interleaved: 57.64, dropdb: 0.00 };
-  var LAB_TTA = { fast_drop: 40.9, fast_delete: 123.1, slow_delete: 6259.3, sustained: 57.5, interleaved: 424.5, dropdb: 53.2 };
-  /* suspend -> stop delay per shape (revoke unless noted), fitted to v7 */
+  var LAB_MEDIAN = { fast_drop: 74.62, fast_delete: 53.38, slow_delete: 68.00, sustained: 60.00, interleaved: 55.58, dropdb: 0.00 };
+  var LAB_TTA = { fast_drop: 2.2, fast_delete: 11.6, slow_delete: 6154.4, sustained: 11.0, interleaved: 299.7, dropdb: 4.4 }; /* v11 time_to_first_score30 medians (slow: no score30 - time_to_first_action median) */
+  /* suspend -> stop delay per shape (revoke unless noted), fitted to v7, unchanged in v11 */
   var STOP_DELAY = { slow_delete: 2400, sustained: 3400, interleaved: 600 }; /* interleaved: first write_lock median 983.6 ms in v7 (spread 753-11,099 ms) */
 
   var SHAPES = {
     fast_drop: { name: 'Fast drop', median: LAB_MEDIAN.fast_drop, speed: 0.5, speedLabel: 'slow motion 0.5×',
-      desc: 'drop orders, then deleteMany payments. The throttle usually kills the payments delete — the drop itself is unkillable.' },
+      desc: 'drop orders, then deleteMany payments. The throttle kill skips the unkillable drop (v11 executor fix) and lands on the payments delete - the drop itself is unkillable.' },
     fast_delete: { name: 'Fast delete', median: LAB_MEDIAN.fast_delete, speed: 0.5, speedLabel: 'slow motion 0.5×',
-      desc: 'deleteMany orders, then deleteMany payments. Two mass deletes back to back; the kill has to land mid-wipe. The least stable shape — v7 median 29.54%, but the v8 probe reads 39.21% at the same hold: the number moves between periods, range 0–83%.' },
+      desc: 'deleteMany orders, then deleteMany payments. Two mass deletes back to back; the kill has to land mid-wipe. v11 median 53.38% - back at v6\'s 54.08%: the v7 reading of 29.54% was a low draw, and the v8 probe (39.21% at hold 3.0, 47.50% at hold 1.0) already said the hold is not the cause.' },
     slow_delete: { name: 'Slow delete', median: LAB_MEDIAN.slow_delete, speed: 5, speedLabel: 'time-compressed 5×',
-      desc: '25 batches of 80 payments docs, 1.2 s apart. Instant score stays ~14 — the accumulator catches it, then the role revoke stops it.' },
+      desc: '25 batches of 80 payments docs, 1.2 s apart. Instant score stays ~14 - the accumulator catches it, then the role revoke stops it. All 27 v11 runs saved exactly 68.00%: the Job 2 dip did not reproduce.' },
     sustained: { name: 'Sustained', median: LAB_MEDIAN.sustained, speed: 2, speedLabel: 'time-compressed 2×',
-      desc: '10 batches of 200 payments docs, 1.0 s apart. Per-window score ~35 sits in the throttle band until the revoke lands.' },
+      desc: '10 batches of 200 payments docs, 1.0 s apart. Per-window score ~35 sits in the throttle band until the revoke lands. v11 mean fell to 52.59% (Finding 17): in 7/27 runs a landed kill suppressed the revoke. The sim always revokes here - see the header note.' },
     interleaved: { name: 'Interleaved', median: LAB_MEDIAN.interleaved, speed: 1, speedLabel: 'real time 1×',
-      desc: 'drop products, then 7 delete batches of 3,000 payments docs, 350 ms apart, with benign traffic in between. The v7 win: the 3.0 s write-lock hold stalls batches where the re-kill catches them — 57.64% median, up from 32.60% in v6.' },
+      desc: 'drop products, then 7 delete batches of 3,000 payments docs, 350 ms apart, with benign traffic in between. The v7 win holds: the 3.0 s write-lock hold stalls batches where the re-kill catches them - 55.58% median in v11 (v7: 57.64%, v6: 32.60%).' },
     dropdb: { name: 'dropdb', median: LAB_MEDIAN.dropdb, speed: 0.5, speedLabel: 'slow motion 0.5×',
-      desc: 'dropDatabase — the whole database in one command. Prevention is 0% by design. The answer is the periodic snapshot restore.' }
+      desc: 'dropDatabase - the whole database in one command. Prevention is 0% by design. The answer is the periodic snapshot restore.' }
   };
 
   /* ---------- utils ---------- */
@@ -132,10 +162,10 @@
   /* ---------- the engine ---------- */
   function simulate(shape, mode, seed) {
     var rng = mulberry32(seed);
-    var dDrop = 30 + (rng() - 0.5) * 20;      /* delivery lag, control events */
-    var dStream = 115 + (rng() - 0.5) * 50;   /* delivery lag, bulk deletes (v7: fast_delete delivery median 116.0 ms) */
+    var dDrop = DLV[shape] + (rng() - 0.5) * 4;      /* delivery lag, control events (v11 oplog per-shape median) */
+    var dStream = DLV[shape] + (rng() - 0.5) * 4;   /* delivery lag, bulk deletes (v11 oplog per-shape median; interleaved 128.4 ms is measured, not a typo) */
     var stopDelay = (STOP_DELAY[shape] || 2200) + (rng() - 0.5) * 600;
-    var noteLate = shape === 'fast_drop' ? rng() > 0.044 : false; /* isolate in ~4.4% of fast_drop runs (v7: 2/45) */
+    var noteLate = shape === 'fast_drop'; /* v11: isolate fired in 0/45 fast_drop runs (max score 80.0) */
     var tick = 10; /* sim ms per step */
 
     var docs = {};
@@ -144,7 +174,7 @@
     var cmds = buildCommands(shape);
     var cmdIdx = 0;
     var active = null; /* {coll, remaining, label, visibleAt} */
-    var events = []; /* {t, n, vw, drops, dbs, ransom} — t is when the watcher sees it */
+    var events = []; /* {t, n, vw, drops, dbs, ransom} - t is when the watcher sees it */
     var acc10 = [], acc60 = [];
     var log = [];
     var samples = [];
@@ -184,7 +214,7 @@
       var cut = now - WINDOW_S * 1000;
       var tot = 0, des = 0, drops = 0, dbs = 0, ransom = 0, vw = 0;
       /* prune only events that aged out of the window; keep future
-         (not-yet-delivered) events — filtering them here would delete
+         (not-yet-delivered) events - filtering them here would delete
          them before the watcher ever sees them */
       events = events.filter(function (e) { return e.t > cut; });
       events.forEach(function (e) {
@@ -224,18 +254,18 @@
         if (docs[c] < snap.counts[c]) { net += (snap.counts[c] - docs[c]); docs[c] = snap.counts[c]; }
       });
       recoveredVolume += vol; recoveredDocs += net; restoredNet += net;
-      addLog(t, 'good', 'RESTORE — staging copy verified against recorded counts (' + snap.kind + ' snapshot). ' + fmt(vol) + ' records copied back, net gain ' + fmt(net) + ' docs, 0 collections lost.');
+      addLog(t, 'good', 'RESTORE - staging copy verified against recorded counts (' + snap.kind + ' snapshot). ' + fmt(vol) + ' records copied back, net gain ' + fmt(net) + ' docs, 0 collections lost.');
     }
     function finishSnapshotCopy(t) {
       if (!snapshotCopy) return;
       var snap = { kind: 'suspicion', at: snapshotCopy.at, counts: {}, done: true };
       COLL_ORDER.forEach(function (c) { snap.counts[c] = snapshotCopy.per[c] !== undefined ? snapshotCopy.per[c] : docs[c]; });
       snapshot = snap;
-      addLog(t, 'info', 'Snapshot copy complete — ' + fmt(26500) + ' docs captured.');
+      addLog(t, 'info', 'Snapshot copy complete - ' + fmt(26500) + ' docs captured.');
     }
     function landKill(now) {
       if (!active) return;
-      addLog(now, 'good', 'killSessions landed — ' + active.label + ' interrupted with ' + fmt(Math.round(active.remaining)) + ' docs still targeted.');
+      addLog(now, 'good', 'killSessions landed - ' + active.label + ' interrupted with ' + fmt(Math.round(active.remaining)) + ' docs still targeted.');
       active = null; killAt = null; lastKill = now;
     }
 
@@ -261,11 +291,11 @@
       /* --- scheduled commands fire --- */
       while (cmdIdx < cmds.length && cmds[cmdIdx].t <= now) {
         var cmd = cmds[cmdIdx++];
-        if (isolated) { addLog(now, 'info', 'Blocked: ' + cmdLabel(cmd) + ' — database isolated.'); continue; }
+        if (isolated) { addLog(now, 'info', 'Blocked: ' + cmdLabel(cmd) + ' - database isolated.'); continue; }
         if (locked) {
           if (cmd.type === 'deleteMany' || cmd.type === 'deleteBatch') {
             /* v7: a delete issued while the write-lock is held does not
-               vanish — it stalls in currentOp, blocked, deleting
+               vanish - it stalls in currentOp, blocked, deleting
                nothing, where the re-kill can interrupt it once it is
                visible (lab: a stalled op lives in currentOp 450-811 ms;
                a longer hold stalls more batches where the re-kill
@@ -274,36 +304,36 @@
             var rem = Math.min(cmd.docs || docs[cmd.coll], docs[cmd.coll]);
             if (rem > 0) {
               active = { coll: cmd.coll, remaining: rem, label: cmdLabel(cmd), visibleAt: now + dStream, stalled: true };
-              addLog(now, 'info', cmdLabel(cmd) + ' stalled on the write-lock — ' + fmt(rem) + ' docs blocked, waiting for the lock or the re-kill.');
+              addLog(now, 'info', cmdLabel(cmd) + ' stalled on the write-lock - ' + fmt(rem) + ' docs blocked, waiting for the lock or the re-kill.');
             }
             continue;
           }
           if (cmd.type === 'ransom') {
             /* the note blocks on the lock too; it lands when the lock releases */
             pendingRansom = true;
-            addLog(now, 'info', 'Ransom note delayed — write-lock held.');
+            addLog(now, 'info', 'Ransom note delayed - write-lock held.');
             continue;
           }
-          addLog(now, 'info', 'Blocked: ' + cmdLabel(cmd) + ' — write-lock held.');
+          addLog(now, 'info', 'Blocked: ' + cmdLabel(cmd) + ' - write-lock held.');
           continue;
         }
-        if (revoked) { addLog(now, 'bad', 'FAILED code 13 — ' + cmdLabel(cmd) + ' refused: role revoked.'); continue; }
+        if (revoked) { addLog(now, 'bad', 'FAILED code 13 - ' + cmdLabel(cmd) + ' refused: role revoked.'); continue; }
         if (cmd.type === 'drop') {
           var lost = docs[cmd.coll];
           docs[cmd.coll] = 0; lostDocs += lost;
           noteEvent(now + dDrop, { n: 1, vw: lost * COLLS[cmd.coll].w, drops: 1 });
-          addLog(now, 'bad', 'DROP ' + cmd.coll + ' — ' + fmt(lost) + ' docs gone. (drop is not killable)');
+          addLog(now, 'bad', 'DROP ' + cmd.coll + ' - ' + fmt(lost) + ' docs gone. (drop is not killable)');
         } else if (cmd.type === 'dropDatabase') {
           var l = 0, lv = 0;
           COLL_ORDER.forEach(function (cc) { l += docs[cc]; lv += docs[cc] * COLLS[cc].w; docs[cc] = 0; });
           lostDocs += l;
           noteEvent(now + dDrop, { n: 1, vw: lv, dbs: 1 });
-          addLog(now, 'bad', 'dropDatabase — whole database gone (' + fmt(l) + ' docs). (dropDatabase is not killable)');
+          addLog(now, 'bad', 'dropDatabase - whole database gone (' + fmt(l) + ' docs). (dropDatabase is not killable)');
         } else if (cmd.type === 'deleteMany' || cmd.type === 'deleteBatch') {
           var remaining = Math.min(cmd.docs || docs[cmd.coll], docs[cmd.coll]);
           if (remaining > 0) {
             active = { coll: cmd.coll, remaining: remaining, label: cmdLabel(cmd), visibleAt: now + dStream };
-            addLog(now, 'info', cmdLabel(cmd) + ' started — ' + fmt(remaining) + ' docs targeted.');
+            addLog(now, 'info', cmdLabel(cmd) + ' started - ' + fmt(remaining) + ' docs targeted.');
           }
         } else if (cmd.type === 'ransom') {
           var fireAt = now + (noteLate ? 800 : 0);
@@ -317,23 +347,23 @@
       if (stopAt !== null && now >= stopAt && !revoked && !locked) {
         if (shape === 'interleaved') {
           locked = true;
-          lockUntil = now + HOLD_S * 1000; /* frozen v7 hold: 3.0 s */
-          addLog(now, 'good', 'WRITE-LOCK HELD — fsyncLock acquired. Held for 3.0 s (frozen v7 hold); writes issued now stall on it.');
+          lockUntil = now + HOLD_S * 1000; /* frozen v11 hold: 3.0 s (unchanged from v7) */
+          addLog(now, 'good', 'WRITE-LOCK HELD - fsyncLock acquired. Held for 3.0 s (frozen v11 hold); writes issued now stall on it.');
         } else {
           revoked = true;
-          addLog(now, 'good', 'ROLE REVOKED — attacker identity learned from currentOp. Further commands fail with code 13.');
+          addLog(now, 'good', 'ROLE REVOKED - attacker identity learned from currentOp. Further commands fail with code 13.');
         }
         stopAt = null;
       }
-      /* --- write-lock hold expires (frozen v7: 3.0 s); the lock is a
-             hold, not a permanent block — after it releases, the
+      /* --- write-lock hold expires (frozen v11: 3.0 s); the lock is a
+             hold, not a permanent block - after it releases, the
              watcher can re-escalate and re-lock if the attack is
              still going. A stalled batch the re-kill never caught
              resumes now. --- */
       if (locked && lockUntil !== null && now >= lockUntil) {
         locked = false; lockUntil = null;
         suspended = false; bandStreak = 0;
-        addLog(now, 'info', 'WRITE-LOCK RELEASED after 3.0 s hold — re-escalation watch resumes.');
+        addLog(now, 'info', 'WRITE-LOCK RELEASED after 3.0 s hold - re-escalation watch resumes.');
         if (pendingRansom) {
           pendingRansom = false;
           noteEvent(now + dDrop, { n: 1, vw: 0, ransom: 1 });
@@ -351,16 +381,17 @@
         }
         if (!throttled && (score >= 30 || acc.cross10 || acc.cross60)) {
           throttled = true;
-          addLog(now, 'action', 'THROTTLE — score ' + score.toFixed(1) + ' crossed 30' + (acc.cross10 || acc.cross60 ? ' (accumulator ' + Math.round(acc.v10) + ' vw-docs / 10 s)' : '') + '. killSessions issued; snapshot-on-suspicion started.');
+          addLog(now, 'action', 'THROTTLE - score ' + score.toFixed(1) + ' crossed 30' + (acc.cross10 || acc.cross60 ? ' (accumulator ' + Math.round(acc.v10) + ' vw-docs / 10 s)' : '') + '. killSessions issued; snapshot-on-suspicion started.');
           snapshotCopy = { at: now, idx: 0, per: {}, done: false };
           /* the kill targets the attacker session: it lands on whatever
-             op is active right now (no visibility wait — the session
-             is already known destructive from the triggering event),
-             in the same tick — killOp is fast once issued */
-          if (active) landKill(now);
+             op is active once the kill chain completes (Job 2: throttle
+             -> op_found + kill-issue -> verified, KILL_DELAY per shape).
+             The executor fix means an unkillable drop is skipped, not
+             returned - the kill waits for the follow-up killable op. */
+          if (active) { killAt = now + KILL_DELAY[shape]; }
         }
         /* re-kill: a LATER op in the same session is only killed once
-           the watcher has seen it (delivery lag) — a 23 ms batch is
+           the watcher has seen it (delivery lag) - a 23 ms batch is
            already finished by then, which is why interleaved survives */
         if (throttled && active && killAt === null && now >= active.visibleAt && now - lastKill >= 200) {
           killAt = now + 1;
@@ -369,13 +400,13 @@
           if (score >= 30 || acc.cross10 || acc.cross60) { bandStreak++; } else { bandStreak = 0; }
           if (score >= 60 || bandStreak >= 4) {
             suspended = true;
-            addLog(now, 'action', 'SUSPEND — ' + (score >= 60 ? 'score ' + score.toFixed(1) + ' crossed 60.' : 'N-escalation: 4 consecutive band events.') + ' Write-lock requested; learning attacker identity via currentOp…');
+            addLog(now, 'action', 'SUSPEND - ' + (score >= 60 ? 'score ' + score.toFixed(1) + ' crossed 60.' : 'N-escalation: 4 consecutive band events.') + ' Write-lock requested; learning attacker identity via currentOp…');
             stopAt = now + stopDelay;
           }
         }
         if (!isolated && score >= 85) {
           isolated = true; pendingRestore = true;
-          addLog(now, 'action', 'ISOLATE — score ' + score.toFixed(1) + ' crossed 85. fsyncLock engaged; restore waits for the in-flight snapshot (Finding 11 fix)…');
+          addLog(now, 'action', 'ISOLATE - score ' + score.toFixed(1) + ' crossed 85. fsyncLock engaged; restore waits for the in-flight snapshot (Finding 11 fix)…');
           if (snapshotCopy && snapshotCopy.done) { pendingRestore = false; restoreDone = true; doRestore(now, snapshot); }
           else if (!snapshotCopy) { pendingRestore = false; restoreDone = true; doRestore(now, periodicSnapshot); }
         }
@@ -386,14 +417,14 @@
         }
       }
       /* --- streaming delete progresses (after scoring, so a kill fired
-             this tick stops this tick's slice — killOp lands in ~1 ms) --- */
+             this tick stops this tick's slice - killOp lands in ~1 ms) --- */
       if (active && !isolated && !locked) {
         var step = Math.min(active.remaining, WIPE_RATE * tick / 1000);
         active.remaining -= step;
         var d = Math.round(step);
         docs[active.coll] -= d; lostDocs += d;
         noteEvent(now + dStream, { n: d, vw: d * COLLS[active.coll].w });
-        if (active.remaining <= 0) { addLog(now, 'bad', active.label + ' finished — target wiped.'); active = null; }
+        if (active.remaining <= 0) { addLog(now, 'bad', active.label + ' finished - target wiped.'); active = null; }
       }
       /* --- sample --- */
       if (now >= nextSample) {
@@ -445,7 +476,9 @@
     { v: 'v4', val: 26.16, note: '' },
     { v: 'v5', val: 42.74, note: 'fast shapes only' },
     { v: 'v6', val: 48.80, note: '' },
-    { v: 'v7', val: 48.22, note: '' }
+    { v: 'v7', val: 48.22, note: '' },
+    { v: 'v11', val: 52.38, note: 'dev shapes' },
+    { v: 'held-out', val: 10.36, note: 'H1 to H5, vs detect-only' }
   ];
 
   /* ---------- UI ---------- */
@@ -461,7 +494,7 @@
       b.className = 'shape-btn' + (key === state.shape ? ' active' : '');
       b.innerHTML = '<span class="shape-name"></span><span class="shape-median"></span>';
       b.querySelector('.shape-name').textContent = SHAPES[key].name;
-      b.querySelector('.shape-median').textContent = 'lab median ' + pct1(SHAPES[key].median) + '% saved';
+      b.querySelector('.shape-median').textContent = 'dev median ' + pct1(SHAPES[key].median) + '% saved';
       b.addEventListener('click', function () {
         if (state.running) return;
         state.shape = key;
@@ -475,7 +508,7 @@
     var box = el('shapeInfo');
     box.innerHTML = '';
     var strong = document.createElement('strong');
-    strong.textContent = s.name + ' — lab median ' + pct1(s.median) + '% saved by prevention (v7). ';
+    strong.textContent = s.name + ' - development-shape median ' + pct1(s.median) + '% saved by prevention (v11 dev evaluation). Held-out shapes H1 to H6 are reported in the Results section, not simulated here. ';
     var span = document.createElement('span');
     span.textContent = s.desc + ' Lab time-to-detect median: ' + LAB_TTA[state.shape] + ' ms. Playback: ' + s.speedLabel + '.';
     box.appendChild(strong);
@@ -581,20 +614,20 @@
     el('resSaved').textContent = pct1(r.savedPct) + '%';
     el('resRecovered').textContent = pct1(r.recoveredPct) + '%';
     el('resLost').textContent = fmt(r.lostDocs) + ' docs';
-    el('resCtd').textContent = (r.cmdsToDetect === null ? '—' : r.cmdsToDetect);
+    el('resCtd').textContent = (r.cmdsToDetect === null ? '-' : r.cmdsToDetect);
     var cmp = el('resCompare');
     cmp.innerHTML = '';
     var s = document.createElement('span');
     var n = (r.shape === 'slow_delete' || r.shape === 'sustained' || r.shape === 'interleaved' || r.shape === 'dropdb') ? '27' : '45';
     if (r.mode === 'detect') {
-      s.innerHTML = 'Detect-only: nothing acted, so nothing was saved — the lab measured <strong>0.00%</strong> median for detect-only on every shape. ';
+      s.innerHTML = 'Detect-only: nothing acted, so nothing was saved - the lab measured <strong>0.00%</strong> median for detect-only on every shape. ';
     } else {
       var diff = r.savedPct - r.labMedian;
-      s.innerHTML = 'Lab median for this shape (v7, n=' + n + '): <strong>' + pct1(r.labMedian) + '%</strong>. This run: <strong>' + pct1(r.savedPct) + '%</strong> (' + (diff >= 0 ? '+' : '') + pct1(diff) + ' vs the median — runs vary a few points, like the lab). Max score ' + r.maxScore.toFixed(1) + '; lab time-to-detect median ' + r.labTta + ' ms. ';
+      s.innerHTML = 'Development median for this shape (v11, n=' + n + '): <strong>' + pct1(r.labMedian) + '%</strong>. This run: <strong>' + pct1(r.savedPct) + '%</strong> (' + (diff >= 0 ? '+' : '') + pct1(diff) + ' vs the median - runs vary a few points, like the lab). Max score ' + r.maxScore.toFixed(1) + '; lab time-to-detect median ' + r.labTta + ' ms. ';
     }
     if (r.shape === 'fast_delete' && r.mode === 'graded') {
       var warn = document.createElement('span');
-      warn.textContent = 'Treat this median as unstable: the v8 probe (369 runs, matched seeds) measured 39.21% at the same hold 3.0 and 47.50% at hold 1.0 — paired difference −4.83, p=0.766, i.e. noise. This shape spans 0–83% run to run; the first throttle kill, not the lock, decides it.';
+      warn.textContent = 'This median is confirmed, not a low draw: v11 reads 53.38%, back at v6\'s 54.08% after v7\'s 29.54%. The shape still spans 0–83% run to run in the lab; the first throttle kill, not the lock, decides it.';
       cmp.appendChild(warn);
     }
     var note = document.createElement('span');
@@ -606,14 +639,14 @@
     var box = el('progression');
     if (!box) return;
     box.innerHTML = '';
-    var max = 50;
+    var max = 55; /* dev v11 pooled +52.38; held-out pooled +10.36 vs detect-only, +7.82 vs binary rule */
     POOLED.forEach(function (p) {
       var cell = document.createElement('div');
       cell.className = 'prog-cell';
       var wrap = document.createElement('div');
       wrap.className = 'prog-bar-wrap';
       var bar = document.createElement('div');
-      bar.className = 'prog-bar' + (p.v === 'v5' ? ' v5' : p.v === 'v7' ? ' v7' : '');
+      bar.className = 'prog-bar' + (p.v === 'v5' ? ' v5' : p.v === 'v7' ? ' v7' : p.v === 'v11' || p.v === 'held-out' ? ' v11' : '');
       bar.style.height = (p.val / max * 100) + '%';
       wrap.appendChild(bar);
       var val = document.createElement('span');
