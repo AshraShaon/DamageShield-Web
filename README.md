@@ -1,6 +1,6 @@
 # Damage Sheild — website
 
-Commercial product website for **AurevoDB** — real-time damage-aware detection
+Commercial product website for **DamageSheild** — real-time damage-aware detection
 and graded containment of ransomware attacks on MongoDB, in an isolated lab.
 
 Built for my own DIU final-year project
