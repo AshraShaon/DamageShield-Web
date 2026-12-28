@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DamageShield: Damage-Aware Ransomware Containment for MongoDB</title>
-<meta name="description" content="DamageShield scores ransomware damage in real time and contains it in graded steps: watch, throttle, suspend, isolate, then restore. Evaluated on MongoDB Community 9.0.9 with a pre-registered held-out suite. Failures are stated plainly.">
+<meta name="description" content="DamageShield scores ransomware damage in real time and contains it in graded steps: watch, throttle, suspend, isolate, then restore. v15 evaluation on MongoDB Community 9.0.9: H1 retrying 84.5% median saved, H3 parallel 75.3%, and H2/H5 drop prevention still 0%. Failures are stated plainly.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -28,7 +28,7 @@
 <main id="top">
   <section class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">MongoDB Community 9.0.9 &middot; Isolated replica set &middot; Pre-registered held-out evaluation &middot; oplog tailing</p>
+      <p class="eyebrow">MongoDB Community 9.0.9 &middot; Isolated replica set &middot; v15 held-out evaluation &middot; oplog tailing</p>
       <h1>Stop ransomware by<br>how much it can hurt,<br>not just that it exists.</h1>
       <p class="hero-sub">DamageShield watches MongoDB for destructive commands, scores the damage in real time, and contains the attack in graded steps: throttle, suspend, isolate, then restore what was lost. No binary alarm. A measured response, with the failures printed next to the wins.</p>
       <div class="hero-ctas">
@@ -36,10 +36,10 @@
         <a class="btn btn-ghost" href="#results">Read the evaluation</a>
       </div>
       <div class="hero-stats">
-        <div class="stat"><span class="stat-num">36.00%</span><span class="stat-label">median saved on held-out H4 maintenance-imitation, n=48<br>binary and rate-limit baselines saved 0.00%</span></div>
-        <div class="stat"><span class="stat-num">0/60</span><span class="stat-label">declared benign false positives<br>held-out suite, graded ladder</span></div>
-        <div class="stat"><span class="stat-num">30/30</span><span class="stat-label">narrow watcher kill probe trials interrupted<br>0 legitimate sessions killed</span></div>
-        <div class="stat"><span class="stat-num">+7.82</span><span class="stat-label">pooled held-out points vs binary rule, H1 to H5<br>95% CI [+6.97, +8.70], Holm p=0.0024</span></div>
+        <div class="stat"><span class="stat-num">84.5%</span><span class="stat-label">v15 median saved on H1 retrying attacker<br>up from 10.31% in the previous held-out run</span></div>
+        <div class="stat"><span class="stat-num">75.3%</span><span class="stat-label">v15 median saved on H3 parallel delete<br>up from 0.00% median in the previous held-out run</span></div>
+        <div class="stat"><span class="stat-num">0/60</span><span class="stat-label">declared benign false positives in v15<br>undeclared throttle false positives halved to 10/60, escalation 0/60</span></div>
+        <div class="stat"><span class="stat-num">0%</span><span class="stat-label">drop prevention on H2, H5 and H6 in v15<br>H6 answer is restore: 26,500 documents, 48/48, 763 ms</span></div>
       </div>
     </div>
   </section>
@@ -61,7 +61,7 @@
         <div class="band">
           <div class="band-score">0 - 30</div>
           <h3>Watch</h3>
-          <p>Score is tracked. Nothing is blocked. Declared maintenance stayed clean in the held-out suite: 0/60 false positives.</p>
+          <p>Score is tracked. Nothing is blocked. Declared maintenance stayed clean in v15: 0/60 false positives.</p>
         </div>
         <div class="band band-30">
           <div class="band-score">&ge; 30</div>
@@ -76,7 +76,7 @@
         <div class="band band-85">
           <div class="band-score">&ge; 85</div>
           <h3>Isolate + restore</h3>
-          <p>The database is write-locked (fsyncLock) and the snapshot is restored. Honest note: this rung never fired in the downtime trials. Peak score reached 81.56 median, below the 85 threshold, so action stopped at the write-lock band.</p>
+          <p>The database is write-locked (fsyncLock) and the snapshot is restored. Honest note: in the previous downtime trials this rung never fired. Peak score reached 81.56 median, below the 85 threshold, so action stopped at the write-lock band. The v15 adaptive lock cut legitimate-write downtime to 0.77 s.</p>
         </div>
       </div>
 
@@ -91,7 +91,7 @@
       <p class="section-eyebrow">Live Lab</p>
       <h2>Run the attack yourself.</h2>
       <p class="section-lead">Pick a development attack shape and a mode. The lab simulates the seeded database (26,500 documents total), scores every event with the real formula, and fires the real graded actions at 30 / 60 / 85.</p>
-      <p class="honest-label">Interactive simulation of the DamageShield algorithm in your browser, calibrated to the development-shape medians. This is not a live MongoDB server and it is not the Python engine. The pre-registered held-out shapes H1 to H6 are reported in the Results section below. They are not simulated here, and two of them beat the defence completely.</p>
+      <p class="honest-label">Interactive simulation of the DamageShield algorithm in your browser, calibrated to the development-shape medians. This is not a live MongoDB server and it is not the Python engine. The held-out shapes H1 to H6, including the v15 numbers, are reported in the Results section below. They are not simulated here, and H2 and H5 still beat drop prevention completely.</p>
 
       <div class="lab">
         <div class="lab-controls">
@@ -158,43 +158,43 @@
 
   <section id="results" class="section">
     <div class="wrap">
-      <p class="section-eyebrow">Results: pre-registered held-out suite</p>
+      <p class="section-eyebrow">Results: v15 held-out evaluation</p>
       <h2>The numbers, all of them.</h2>
-      <p class="section-lead">1,936 held-out runs on MongoDB Community 9.0.9, disjoint seeds, baselines frozen on development seeds before the held-out run. Graded ladder medians per shape, n=48 seeds per cell. Detect-only and no-defence saved 0% on every shape.</p>
+      <p class="section-lead">v15 medians per held-out shape on MongoDB Community 9.0.9, next to the previous held-out run so the change is visible both ways. Two shapes improved a lot, one got worse, and three still prevent nothing.</p>
 
       <div class="results-table-wrap">
         <table class="results-table">
-          <thead><tr><th>Held-out shape</th><th>Graded ladder median saved</th><th>Mean</th><th>Binary rule median</th><th>Zero-save runs</th></tr></thead>
+          <thead><tr><th>Held-out shape</th><th>v15 median saved</th><th>Previous held-out median</th><th>What changed</th></tr></thead>
           <tbody>
-            <tr><td>H1 retrying attacker</td><td><strong>10.31%</strong></td><td>10.39%</td><td>9.63%</td><td>0 / 48</td></tr>
-            <tr><td>H2 note-first drops</td><td><strong>0.00%</strong></td><td>0.00%</td><td>0.00%</td><td>48 / 48</td></tr>
-            <tr><td>H3 four-parallel delete</td><td><strong>0.00%</strong></td><td>3.06%</td><td>0.00%</td><td>36 / 48</td></tr>
-            <tr><td>H4 maintenance-imitation</td><td><strong>36.00%</strong></td><td>38.33%</td><td>0.00%</td><td>0 / 48</td></tr>
-            <tr><td>H5 rename-then-drop</td><td><strong>0.00%</strong></td><td>0.00%</td><td>0.00%</td><td>48 / 48</td></tr>
-            <tr><td>H6 dropdb (recovery)</td><td><strong>0.00% prevented</strong></td><td>26,500 recovered, 48/48</td><td>0.00%</td><td>recovery in 491.8 ms median</td></tr>
+            <tr><td>H1 retrying attacker</td><td><strong>84.5%</strong></td><td>10.31%</td><td>Retrying no longer walks past the throttle.</td></tr>
+            <tr><td>H2 note-first drops</td><td><strong>0% prevented</strong></td><td>0.00%</td><td>No improvement. Drops still land.</td></tr>
+            <tr><td>H3 parallel delete</td><td><strong>75.3%</strong></td><td>0.00%</td><td>Parallel streams no longer outrun containment.</td></tr>
+            <tr><td>H4 maintenance-imitation</td><td><strong>28%</strong></td><td>36.00%</td><td>Worse than the previous run. Printed as measured.</td></tr>
+            <tr><td>H5 rename-then-drop</td><td><strong>0% prevented</strong></td><td>0.00%</td><td>No improvement. Rename still defeats prevention.</td></tr>
+            <tr><td>H6 dropdb (recovery)</td><td><strong>0% prevented</strong></td><td>0.00% prevented</td><td>Restore: 26,500 documents recovered, 48/48 runs, 763 ms.</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="fineprint">Read the zeros first. H2 note-first drops and H5 rename-then-drop saved 0.00% in every one of 48 runs each. H3 parallel delete has a 0.00% median with a 3.06% mean: it saved something in 12 of 48 runs and nothing in the rest. The clear win is H4 maintenance-imitation at 36.00% median, where both frozen baselines saved 0.00%. Removing the accumulator drops H4 to 0.0% in all 48 runs, so the accumulator is the mechanism, not a decoration.</p>
+      <p class="fineprint">Read the zeros first. H2 note-first drops, H5 rename-then-drop and H6 dropdb still prevent 0% in v15. The wins are H1 retrying at 84.5% median (was 10.31%) and H3 parallel delete at 75.3% (was 0.00% median). H4 maintenance-imitation went backwards, 28% median against 36.00% before. That regression stays on the page.</p>
 
       <div class="pooled">
-        <div class="pooled-cell"><span class="pooled-num">+7.82</span><span class="pooled-label">pooled graded vs binary rule, H1 to H5, 240 pairs<br>95% CI [+6.97, +8.70], Holm p=0.0024</span></div>
-        <div class="pooled-cell"><span class="pooled-num">+10.36</span><span class="pooled-label">pooled graded vs detect-only, H1 to H5, 240 pairs<br>95% CI [+9.54, +11.20], Holm p=0.0024</span></div>
-        <div class="pooled-cell"><span class="pooled-num">0/60</span><span class="pooled-label">declared benign false positives, graded ladder<br>undeclared throttle false positives: 20/60, escalation 0/60</span></div>
+        <div class="pooled-cell"><span class="pooled-num">0/60</span><span class="pooled-label">v15 declared benign false positives<br>escalation false positives also 0/60</span></div>
+        <div class="pooled-cell"><span class="pooled-num">10/60</span><span class="pooled-label">v15 undeclared throttle false positives<br>halved from 20/60 in the previous run</span></div>
+        <div class="pooled-cell"><span class="pooled-num">72/73</span><span class="pooled-label">v15 classifier checks passed<br>one check still fails</span></div>
       </div>
 
       <h3 class="subhead">Cost and downtime, measured</h3>
       <div class="restore-grid">
-        <div class="restore-cell"><span class="restore-num">+26.72%</span><span class="restore-label">steady-state mongod CPU overhead, median, watcher on vs off at about 1,000 ops/s. Throughput stayed at 999.99 ops/s both ways. The cost is real even when throughput holds.</span></div>
-        <div class="restore-cell"><span class="restore-num">9.623 s</span><span class="restore-label">median legitimate-write blocked wall time at the write-lock rung, 4 concurrent writers. Watch, throttle and role revoke imposed 0.000 s downtime and 0 rejected writes.</span></div>
-        <div class="restore-cell"><span class="restore-num">81.56</span><span class="restore-label">peak median score in the isolate trial, below the 85 isolate threshold. The isolate rung never fired. Action stopped at the write-lock band.</span></div>
+        <div class="restore-cell"><span class="restore-num">0.77 s</span><span class="restore-label">v15 legitimate-write downtime with the adaptive lock, down from 9.623 s median at the old write-lock rung. Better, not zero: legitimate writes still wait.</span></div>
+        <div class="restore-cell"><span class="restore-num">763 ms</span><span class="restore-label">v15 H6 restore of 26,500 documents, 48/48 runs. Prevention on dropdb is still 0%. Recovery is the measured answer.</span></div>
+        <div class="restore-cell"><span class="restore-num">+26.72%</span><span class="restore-label">previous steady-state mongod CPU overhead, median, watcher on vs off at about 1,000 ops/s. Honest caveat for v15: the filter does not cut mongod CPU. Do not read the v15 wins as a CPU saving.</span></div>
         <div class="restore-cell"><span class="restore-num">30/30</span><span class="restore-label">kill probe: narrow watcher with killAnySession interrupted 30/30 trials, 0 legitimate sessions killed. Without killAnySession the same watcher interrupted 0/30.</span></div>
       </div>
-      <p class="fineprint">Zero negative saves across all 1,440 held-out attack runs: the defence never made an attack worse. That does not cancel the zeros above. On H2 and H5 it simply did nothing in time.</p>
+      <p class="fineprint">In the previous held-out suite there were zero negative saves across all 1,440 attack runs, and the pooled result was +7.82 points vs the frozen binary rule (95% CI [+6.97, +8.70]) and +10.36 vs detect-only. Those pooled numbers are pre-v15 and are not restated as v15 results. On H2 and H5, v15 still does nothing in time to prevent the drop.</p>
 
       <h3 class="subhead">Development progression, then held-out reality</h3>
       <div class="progression" id="progression"></div>
-      <p class="fineprint">Pooled graded vs detect-only points. Development versions v1 to v11 were tuned on development shapes, so their pooled numbers are not comparable to the held-out bar. The held-out pooled result is +10.36 vs detect-only and +7.82 vs the frozen binary rule. The drop from +52.38 on development shapes to +10.36 held out is the honest cost of unseen attack shapes.</p>
+      <p class="fineprint">Pooled graded vs detect-only points. Development versions v1 to v11 were tuned on development shapes, so their pooled numbers are not comparable to the held-out bar. The pre-v15 held-out pooled result is +10.36 vs detect-only and +7.82 vs the frozen binary rule. The drop from +52.38 on development shapes to +10.36 held out is the honest cost of unseen attack shapes. No pooled v15 bar is drawn, because no pooled v15 figure is claimed here.</p>
     </div>
   </section>
 
@@ -204,15 +204,16 @@
       <h2>What it does not do.</h2>
       <p class="section-lead">A product page that hides its limits is a brochure. These are measured, and they stay in the report.</p>
       <ul class="limits-list">
-        <li><strong>H2 note-first drops: 0% saved.</strong> When the ransom note lands first and drops follow, prevention saved 0.00% median and mean across 48 held-out runs. Every run was a zero-save run.</li>
-        <li><strong>H5 rename-then-drop: 0% saved.</strong> Renaming collections before dropping them defeated prevention completely: 0.00% in all 48 held-out runs.</li>
-        <li><strong>H3 parallel delete: 0% median.</strong> Four parallel delete streams saved a 0.00% median (3.06% mean). 36 of 48 runs saved nothing. Parallelism outruns the throttle.</li>
-        <li><strong>The isolate rung never fired.</strong> In the downtime trials the peak median score was 81.56, below the 85 threshold, even with a ransom note, a drop and a deleteMany combined. The top rung exists in design and did not trigger under test.</li>
-        <li><strong>Overhead is +26.72% median mongod CPU at steady load.</strong> Throughput held at 999.99 ops/s with the watcher on and off, and the watcher itself used about 5.8% of one core. CPU cost is not free just because throughput survived.</li>
-        <li><strong>Write-lock downtime is 9.623 s median for legitimate writers.</strong> Only fsyncLock pauses legitimate writes. Watch, throttle and attacker role revocation measured 0.000 s downtime. If the write-lock rung fires in production, legitimate writes wait about ten seconds.</li>
-        <li><strong>Undeclared maintenance still trips the throttle.</strong> Declared benign work scored 0/60 false positives. Undeclared work scored 20/60 throttle false positives (purge 10/10, orders 10/10), with 0/60 escalations. Declare maintenance or expect throttling.</li>
+        <li><strong>H2 note-first drops: 0% prevented in v15.</strong> When the ransom note lands first and drops follow, prevention still saves nothing. v15 did not fix this shape.</li>
+        <li><strong>H5 rename-then-drop: 0% prevented in v15.</strong> Renaming collections before dropping them still defeats prevention completely.</li>
+        <li><strong>H4 maintenance-imitation got worse.</strong> v15 median saved is 28%, down from 36.00% in the previous held-out run. The H1 and H3 gains did not come free.</li>
+        <li><strong>The isolate rung never fired in the previous downtime trials.</strong> Peak median score was 81.56, below the 85 threshold, even with a ransom note, a drop and a deleteMany combined. The top rung exists in design and did not trigger under that test.</li>
+        <li><strong>The v15 filter does not cut mongod CPU.</strong> Previous steady overhead was +26.72% median mongod CPU at about 1,000 ops/s, with throughput held at 999.99 ops/s. CPU cost is not free just because throughput survived, and v15 does not claim a CPU saving.</li>
+        <li><strong>Adaptive-lock downtime is 0.77 s for legitimate writers in v15.</strong> Down from 9.623 s median at the old write-lock rung, but not zero. If the lock fires in production, legitimate writes still wait.</li>
+        <li><strong>Undeclared maintenance still trips the throttle.</strong> Declared benign work scored 0/60 false positives in v15. Undeclared work scored 10/60 throttle false positives, halved from 20/60, with 0/60 escalations. Declare maintenance or expect throttling.</li>
+        <li><strong>The classifier is 72/73, not perfect.</strong> One classifier check still fails in v15.</li>
         <li><strong>A killed watcher can orphan the write-lock.</strong> With the watcher killed while holding fsyncLock, the server stayed write-locked 5/5 times and a fresh watcher auto-unlocked 0/5. Manual fsyncUnlock restored writes 5/5. This needs an operator runbook, not hope.</li>
-        <li><strong>dropdb prevention is 0% by design.</strong> A dropDatabase cannot be killed. The measured answer is recovery: 26,500 documents restored in 48/48 held-out runs, 491.8 ms median, plus least-privilege roles.</li>
+        <li><strong>dropdb prevention is 0% by design.</strong> A dropDatabase cannot be killed. The v15 measured answer is recovery: 26,500 documents restored in 48/48 runs in 763 ms, plus least-privilege roles.</li>
         <li><strong>Saved percentages are lab numbers.</strong> The attack emulator is not validated against real ransomware traces, the host was one Windows machine with MongoDB 9.0.9, and development-shape results do not transfer to unseen shapes, as H2 and H5 prove.</li>
       </ul>
     </div>
@@ -222,7 +223,7 @@
     <div class="wrap">
       <p class="section-eyebrow">Docs and report</p>
       <h2>Everything is open to check.</h2>
-      <p class="section-lead">Every headline number on this page comes from the empirical results summary of the 26 December 2026 evaluation package: kill probe, cost and downtime rounds, and the pre-registered held-out suite with raw CSV and JSON behind it.</p>
+      <p class="section-lead">The v15 headline numbers on this page come from the verified v15 evaluation summary. Previous held-out figures are labelled as previous wherever they appear, so old and new numbers are never mixed.</p>
       <div class="docs-grid">
         <a class="doc-card" href="https://github.com/AshraShaon/DamageShield-Web" target="_blank" rel="noopener">
           <span class="doc-title">DamageShield-Web on GitHub</span>
@@ -230,7 +231,7 @@
         </a>
         <div class="doc-card">
           <span class="doc-title">Empirical evaluation package</span>
-          <span class="doc-desc">480 kill-probe trials, cost and downtime rounds, 198 development pairs and 1,936 held-out runs on MongoDB 9.0.9, with frozen baselines and logged deviations.</span>
+          <span class="doc-desc">v15 held-out shapes H1 to H6 on MongoDB 9.0.9, with the previous held-out suite, kill probe, and cost and downtime rounds kept for comparison. Failures included.</span>
         </div>
         <div class="doc-card">
           <span class="doc-title">DIU final-year project</span>

@@ -20,29 +20,38 @@ Built for Ashraful Islam Shaon's DIU final-year project.
 
 ## Verified numbers on the page
 
-Source: empirical results summary, 26 December 2026 evaluation package,
-MongoDB Community 9.0.9, isolated single-node replica set.
+Source: verified v15 evaluation summary, MongoDB Community 9.0.9,
+isolated single-node replica set. Previous held-out figures are
+labelled as previous on the page.
 
-- H4 maintenance-imitation: 36.00% median saved, n=48. Frozen binary
-  and rate-limit baselines saved 0.00%.
+- H1 retrying attacker: 84.5% median saved (previous held-out:
+  10.31%).
+- H3 parallel delete: 75.3% median saved (previous: 0.00% median).
+- H4 maintenance-imitation: 28% median saved (previous: 36.00%).
+  This regression is stated on the page.
 - Declared benign false positives: 0/60. Undeclared throttle false
-  positives 20/60, escalation 0/60.
+  positives 10/60, halved from 20/60. Escalation false positives
+  0/60.
+- Classifier: 72/73 checks passed.
+- Adaptive-lock legitimate-write downtime: 0.77 s (previous
+  write-lock median: 9.623 s).
 - Kill probe: narrow watcher with killAnySession interrupted 30/30,
   0 legitimate sessions killed. Without killAnySession: 0/30.
-- Pooled held-out H1 to H5 vs binary rule: +7.82 points, 95% CI
-  [+6.97, +8.70], Holm p=0.0024, 240 pairs. Vs detect-only: +10.36.
+- Previous pooled held-out H1 to H5 vs binary rule: +7.82 points,
+  95% CI [+6.97, +8.70], Holm p=0.0024, 240 pairs. Vs detect-only:
+  +10.36. No pooled v15 figure is claimed.
 
 Failures, stated plainly:
 
-- H2 note-first drops: 0.00% saved, 48/48 zero-save runs.
-- H5 rename-then-drop: 0.00% saved, 48/48 zero-save runs.
-- H3 four-parallel delete: 0.00% median saved, 3.06% mean.
-- Isolate rung never fired in downtime trials: peak median score
-  81.56, below the 85 threshold.
-- Steady overhead: +26.72% median mongod CPU, watcher on vs off.
-  Throughput held at 999.99 ops/s both ways.
-- Write-lock legitimate-write downtime: 9.623 s median blocked wall
-  time. Watch, throttle and revoke measured 0.000 s.
+- H2 note-first drops: 0% prevented in v15.
+- H5 rename-then-drop: 0% prevented in v15.
+- H6 dropdb: 0% prevented. Restore recovered 26,500 documents in
+  48/48 runs in 763 ms.
+- Isolate rung never fired in the previous downtime trials: peak
+  median score 81.56, below the 85 threshold.
+- CPU caveat: the v15 filter does not cut mongod CPU. Previous
+  steady overhead was +26.72% median mongod CPU, watcher on vs off,
+  throughput held at 999.99 ops/s both ways.
 
 No invented prices or tiers. This is a research product, not a store.
 

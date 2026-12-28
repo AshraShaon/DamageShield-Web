@@ -478,7 +478,7 @@
     { v: 'v6', val: 48.80, note: '' },
     { v: 'v7', val: 48.22, note: '' },
     { v: 'v11', val: 52.38, note: 'dev shapes' },
-    { v: 'held-out', val: 10.36, note: 'H1 to H5, vs detect-only' }
+    { v: 'held-out', val: 10.36, note: 'pre-v15, H1 to H5, vs detect-only' }
   ];
 
   /* ---------- UI ---------- */
@@ -639,7 +639,7 @@
     var box = el('progression');
     if (!box) return;
     box.innerHTML = '';
-    var max = 55; /* dev v11 pooled +52.38; held-out pooled +10.36 vs detect-only, +7.82 vs binary rule */
+    var max = 55; /* dev v11 pooled +52.38; pre-v15 held-out pooled +10.36 vs detect-only, +7.82 vs binary rule; no pooled v15 figure claimed */
     POOLED.forEach(function (p) {
       var cell = document.createElement('div');
       cell.className = 'prog-cell';
